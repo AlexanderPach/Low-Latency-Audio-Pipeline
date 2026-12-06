@@ -1,7 +1,5 @@
-﻿// LLAP.cpp : Defines the entry point for the application.
-// Low Latency Audio Pipeline
+// LLAP.cpp: Low Latency Audio Pipeline entry point.
 
-#include "LLAP.h"
 #include "audio_engine.h"
 #include <iostream>
 #include <thread>

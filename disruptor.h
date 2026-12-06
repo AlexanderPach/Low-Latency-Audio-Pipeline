@@ -1,9 +1,7 @@
-// disruptor.hpp
-// Cache-Line Padding
+// disruptor.h: shared cache-line size used to pad the queue cursors.
 #pragma once
 
 #include <atomic>
-#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <new>

@@ -28,9 +28,8 @@ Requires a C++20 compiler. Build with Visual Studio on Windows or CMake on Linux
 
 ### Visual Studio (MSVC)
 
-1. Set the build configuration to **Release (x64)**.
-2. Project Properties → set C++ Language Standard to **C++20**.
-3. Ctrl+F5 to build and run. `winmm.lib` and `ole32.lib` are linked automatically for the Windows multimedia driver.
+1. Open the folder in Visual Studio and select the **x64 Release** preset. CMake already sets C++20.
+2. Ctrl+F5 to build and run. `winmm.lib` and `ole32.lib` are linked automatically for the Windows multimedia driver.
 
 ### macOS / Linux
 
