@@ -60,3 +60,60 @@ to the build command and `-C Debug` to CTest. Checks remain enabled in Release
 builds. Use `ctest --test-dir out/build/tests -R '^spsc\.' --output-on-failure`
 to run only the queue tests, or configure with `-DBUILD_TESTING=OFF` to omit the
 test executables. CI builds and tests both Debug and Release on Linux.
+
+## Benchmarks: how much faster is it than a mutex?
+
+I always said a mutex queue "wouldn't be safe" for audio, but I'd never actually
+measured it, so I wrote a benchmark to find out. It lives in
+`benchmarks/spsc_bench.cpp` and runs my queue against two mutex versions: a
+`std::queue` behind a `std::mutex`, and a fixed ring buffer behind a
+`std::mutex`. The second one is the fairer fight since it's laid out exactly
+like mine and the only difference is the lock.
+
+Here's what I got (medians across several runs):
+
+| Test | SPSCDisruptor | Mutex queues | Difference |
+| --- | --- | --- | --- |
+| Raw throughput, 65,536 slots | 285 M items/s | 2.5–2.9 M items/s | ~100x |
+| Audio callback, 512 frames (median) | 3.0 µs | 126–176 µs | 43–59x |
+| Audio callback, 512 frames (p99) | 10.8 µs | 300–538 µs | 28–50x |
+| One item passed back and forth (median) | 0.74 µs | 1.7–2.1 µs | 2–3x |
+| One item passed back and forth (p99) | 1.1 µs | 20–24 µs | ~20x |
+
+The audio callback test copies how LLAP actually works: the producer pushes
+one sample at a time and yields when the buffer is full, and the consumer
+drains 512 frames per callback.
+
+A few things surprised me:
+
+- **The lock itself isn't the expensive part. Fighting over it is.** When only
+  one item is in flight, the mutex is just 2–3x slower. Once the producer
+  starts hammering `try_publish` on a full buffer, every one of those calls
+  grabs the lock, and the audio callback has to win it 512 times per block.
+  That's where the 50x comes from.
+- **Both design choices actually matter.** I made versions of my queue with
+  each one removed. Without the cache-line padding, throughput drops about
+  4.5x. Without the cached cursors, it drops about 2.7x.
+- **Draining a whole block at once is even faster.** A `try_consume_n` that
+  reads the write cursor once per callback (instead of once per sample) cut
+  the callback time another 2.7x. That's on my list to add properly.
+- **The buffer is way too big for "low latency."** 65,536 samples at 44.1 kHz
+  is about 1.5 seconds of audio. Once it fills up, anything the producer
+  changes takes 1.5 s to reach the speakers. The queue is fast, but that size
+  isn't. Shrinking it is next.
+
+Caveat: I ran these on a small 2-core Linux VM, so the exact numbers bounced
+around between runs and will look different on real hardware. The rankings
+stayed the same every time though. I haven't run it on Windows yet.
+
+To run it yourself (Linux only for now):
+
+```sh
+cmake -S . -B out/build/bench -DCMAKE_BUILD_TYPE=Release -DBUILD_BENCHMARKS=ON
+cmake --build out/build/bench --target spsc_bench
+./out/build/bench/spsc_bench all
+```
+
+You can also pass `throughput`, `pingpong`, `audio`, or `audio_noisy` to run
+just one test. The full run takes about 6 minutes, mostly because the mutex
+versions are so slow.

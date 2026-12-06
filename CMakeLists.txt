@@ -45,3 +45,14 @@ if (BUILD_TESTING)
     set_tests_properties(audio.${test_case} PROPERTIES TIMEOUT 30)
   endforeach()
 endif()
+
+# Optional micro-benchmarks comparing SPSCDisruptor against mutex-based queues.
+# Linux only for now (uses pthread_setaffinity_np to pin threads).
+option(BUILD_BENCHMARKS "Build the SPSC queue benchmarks" OFF)
+if (BUILD_BENCHMARKS)
+  find_package(Threads REQUIRED)
+  add_executable(spsc_bench benchmarks/spsc_bench.cpp)
+  target_compile_features(spsc_bench PRIVATE cxx_std_20)
+  target_include_directories(spsc_bench PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(spsc_bench PRIVATE Threads::Threads)
+endif()
