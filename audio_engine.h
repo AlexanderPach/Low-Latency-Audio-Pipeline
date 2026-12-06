@@ -2,10 +2,8 @@
 
 #define MINIAUDIO_IMPLEMENTATION
 #include "miniaudio.h"
-#include "disruptor.h"
 #include "SPSCDisruptor.cpp"
 
-#include <iostream>
 #include <stdexcept>
 
 #pragma comment(lib, "winmm.lib")
@@ -13,7 +11,7 @@
 
 class AudioEngine {
 public:
-	// SPSCDirsuptor with a buffer size of 65536 samples (1 << 16), which is a common power-of-2 size for audio buffers
+	// SPSCDisruptor with a buffer size of 65536 samples (1 << 16), which is a common power-of-2 size for audio buffers
     static constexpr std::size_t kBufferSize = 1 << 16; 
     using AudioQueue = SPSCDisruptor<float, kBufferSize>;
 
